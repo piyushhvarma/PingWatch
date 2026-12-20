@@ -172,44 +172,47 @@ GitHub Actions runs the server tests and the client lint and build on every push
 
 ## Screenshots
 
-<!-- TODO: add screenshots to docs/screenshots/ and link them here -->
 | Dashboard | Monitor detail | Discord alert |
 | --- | --- | --- |
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Detail](docs/screenshots/detail.png) | ![Alert](docs/screenshots/alert.png) |
 
-Demo video: <!-- TODO: Loom or YouTube link -->
+Demo video: _link coming soon_
 
 ## AI development experience with Code0
 
-I used the Code0 VS Code extension throughout development. For each task below: what I asked, how it helped, what I verified myself, and the outcome.
+I used the Code0 VS Code extension to understand, review, test and debug the code. I treated every answer as a suggestion: for each task below I note what I asked, how it helped, what I checked myself against the code or by running it, and what changed as a result.
 
-### 1. Planning the build (Planned mode)
-- **Asked:**
-- **How it helped:**
+### 1. Understanding the architecture
+- **Asked:** "Explain the architecture of this project and how the checker worker works."
+- **How it helped:** It gave a clear layer-by-layer overview (React client → REST `/api` → Express → MongoDB, plus the background worker) and walked through one worker tick: atomic claim, ping, save the check, run the state machine, then open or close an incident and send the alert.
+- **What I verified:** I checked each claim against `checker.js`, `pinger.js`, `statusMachine.js` and `alertService.js`. The specifics were right: batch size 20, the 3-failure threshold, the response body being cancelled, and the worker only `$set`ting its own fields so user edits are not overwritten. Two things were missing:
+  - It credited the atomic claim alone for handling overlapping ticks. There is also a `running` flag in `tick()` that skips a tick while the previous one is still busy. The claim prevents duplicate checks; the flag prevents ticks piling up.
+  - It did not notice that `incident.startedAt` is recorded when the monitor is *declared* DOWN (the 3rd failure), not when the site actually started failing (the 1st), so every outage duration is understated by about two check intervals.
+- **Outcome:** I used the overview to check and tighten the Architecture section of this README. The `startedAt` issue became task 3 below.
+
+![Code0 architecture walkthrough](docs/screenshots/code0-architecture.png)
+
+### 2. Writing tests for the stats service
+- **Asked:** "Write tests for `server/src/services/statsService.js`."
+- **How it helped:** _To be filled after running this task._
 - **What I verified:**
 - **Outcome:**
 
-### 2. Writing API tests (Test Writer agent)
-- **Asked:**
-- **How it helped:**
+### 3. Finding bugs in the checker worker
+- **Asked:** "Find bugs in `server/src/worker/checker.js`. Is the incident start time accurate?"
+- **How it helped:** _To be filled after running this task._
 - **What I verified:**
 - **Outcome:**
 
-### 3. Debugging the checker worker (Bug Hunter agent)
-- **Asked:**
-- **How it helped:**
+### 4. Security review of auth and ownership checks
+- **Asked:** "Do a security review of the auth middleware and the ownership checks in `monitorController.js`."
+- **How it helped:** _To be filled after running this task._
 - **What I verified:**
 - **Outcome:**
 
-### 4. Security review of auth and ownership checks (Security Reviewer agent)
-- **Asked:**
-- **How it helped:**
-- **What I verified:**
-- **Outcome:**
-
-### 5. Understanding the architecture (Code Graph)
-- **Asked:**
-- **How it helped:**
+### 5. Diagnosing the client build failure
+- **Asked:** "Why does `npm run build` in `client/` fail with 'Cannot find native binding' on Node 20.17?"
+- **How it helped:** _To be filled after running this task._
 - **What I verified:**
 - **Outcome:**
 
