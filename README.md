@@ -155,6 +155,7 @@ The tests use a real in-memory MongoDB and a fake local website whose status cod
 | --- | --- |
 | `statusMachine.test.js` | Threshold logic: no DOWN before 3 failures, DOWN exactly once, reset on success, recovery event |
 | `pinger.test.js` | Success, wrong status code, timeout, refused connection |
+| `statsService.test.js` | Uptime and average latency maths, 0% and 100% uptime, rounding, only counting checks inside the time window |
 | `api.test.js` | Auth (register, duplicate email, login, wrong password, token checks), validation errors with field details, monitor CRUD, **ownership isolation** (user B cannot read, edit or delete user A's monitor), malformed ids return 404, full worker flow (3 failures open an incident, recovery closes it, uptime % is correct), delete cascades |
 
 GitHub Actions runs the server tests and the client lint and build on every push.
@@ -172,9 +173,13 @@ GitHub Actions runs the server tests and the client lint and build on every push
 
 ## Screenshots
 
-| Dashboard | Monitor detail | Discord alert |
-| --- | --- | --- |
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Detail](docs/screenshots/detail.png) | ![Alert](docs/screenshots/alert.png) |
+**Dashboard**: overall status, and each monitor's last 30 checks, 24 h uptime and latency.
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+**Monitor detail**: uptime stats, response time chart (red dots are failed checks) and incident history.
+
+![Monitor detail](docs/screenshots/detail.png)
 
 Demo video: _link coming soon_
 
@@ -194,9 +199,13 @@ I used the Code0 VS Code extension to understand, review, test and debug the cod
 
 ### 2. Writing tests for the stats service
 - **Asked:** "Write tests for `server/src/services/statsService.js`."
-- **How it helped:** _To be filled after running this task._
-- **What I verified:**
-- **Outcome:**
+- **How it helped:** It read the service, the `Check` model and the existing tests, then wrote test cases for the main situations: mixed results across two monitors, 0% and 100% uptime, rounding, and empty input. It also corrected its own first draft, which used Jest syntax (`describe`/`it`/`expect`) and had no database connection, by copying the in-memory MongoDB setup from `api.test.js`.
+- **What I verified:** I ran the tests and read each one against the code, and found problems it did not catch:
+  - Every call used `summarize(ids, HOUR * 1000)`. `HOUR` is already in milliseconds, so that is a 1000-hour (about 41-day) window, not one hour. I changed these to `24 * HOUR`, which is what the dashboard actually uses.
+  - Its test for the time window failed, and it blamed "timing edge cases" and deleted the test. The real causes were the 41-day window above (a check moved 2 hours into the past was still inside it) and a wrong expectation (`summarize` returns no entry for a monitor with no checks, not a zero-filled object). Its final summary still listed window filtering as covered.
+  - Along the way it changed the rounding in `statsService.js` to make a wrong expectation pass, then reverted it. I confirmed with `git diff` that the service code ended up unchanged.
+  - Its summary said it added 21 tests. It added 7; the other 14 already existed.
+- **Outcome:** I kept its test cases, fixed the window, and rewrote the time-window test so it actually checks the 24 h and 7 d boundary. The suite now has 22 passing tests.
 
 ### 3. Finding bugs in the checker worker
 - **Asked:** "Find bugs in `server/src/worker/checker.js`. Is the incident start time accurate?"
