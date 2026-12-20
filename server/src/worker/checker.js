@@ -37,7 +37,14 @@ async function checkMonitor(monitor) {
   );
 
   if (next.event === 'down') {
-    await Incident.create({ monitor: monitor._id, startedAt: new Date(), cause: result.error });
+    // The outage began at the first of the failures in a row, not at this one (the third).
+    // Each failure is saved as a check, so the oldest of the last N checks is that first failure.
+    const failures = await Check.find({ monitor: monitor._id })
+      .sort({ createdAt: -1 })
+      .limit(next.consecutiveFailures)
+      .select('createdAt');
+    const startedAt = failures.at(-1)?.createdAt ?? new Date();
+    await Incident.create({ monitor: monitor._id, startedAt, cause: result.error });
     await sendAlert(monitor.webhookUrl, `🔴 ${monitor.name} is DOWN (${monitor.url}). Reason: ${result.error}`);
   } else if (next.event === 'up') {
     const open = await Incident.findOne({ monitor: monitor._id, endedAt: null }).sort({ startedAt: -1 });
