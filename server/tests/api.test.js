@@ -169,6 +169,49 @@ test('worker: 3 failures open an incident, recovery closes it, stats reflect che
   assert.equal(incidents.body.data.length, 1);
 });
 
+test('incident starts at the first failed check, not the third', async () => {
+  const token = await signup();
+  const created = await request(app)
+    .post('/api/monitors')
+    .set('Authorization', `Bearer ${token}`)
+    .send({ name: 'Start time', url: site.url, timeoutMs: 2000 });
+  const id = created.body.data._id;
+  const run = async () => checkMonitor(await Monitor.findById(id));
+
+  site.state.status = 500;
+  await run();
+  await run();
+  await run(); // third failure: monitor goes DOWN and the incident is created
+
+  const firstFailure = await Check.findOne({ monitor: id }).sort({ createdAt: 1 });
+  const incident = await Incident.findOne({ monitor: id });
+  assert.equal(incident.startedAt.getTime(), firstFailure.createdAt.getTime());
+});
+
+test('changing the URL of a DOWN monitor closes its open incident', async () => {
+  const token = await signup();
+  const created = await request(app)
+    .post('/api/monitors')
+    .set('Authorization', `Bearer ${token}`)
+    .send({ name: 'Moved', url: site.url, timeoutMs: 2000 });
+  const id = created.body.data._id;
+  const run = async () => checkMonitor(await Monitor.findById(id));
+
+  site.state.status = 500;
+  await run();
+  await run();
+  await run();
+  assert.equal(await Incident.countDocuments({ monitor: id, endedAt: null }), 1);
+
+  // The URL change resets the monitor to "pending". Without closing the incident here,
+  // the next success would not count as a recovery and the incident would stay "Ongoing" forever.
+  await request(app)
+    .patch(`/api/monitors/${id}`)
+    .set('Authorization', `Bearer ${token}`)
+    .send({ url: `${site.url}/new-path` });
+  assert.equal(await Incident.countDocuments({ monitor: id, endedAt: null }), 0);
+});
+
 test('deleting a monitor also deletes its checks and incidents', async () => {
   const token = await signup();
   const created = await request(app)

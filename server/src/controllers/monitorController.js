@@ -71,6 +71,15 @@ const update = async (req, res) => {
     // A new URL is a new target, so old up/down state no longer applies.
     monitor.status = 'pending';
     monitor.consecutiveFailures = 0;
+
+    // Close any open outage for the old URL. Otherwise it stays "Ongoing" forever,
+    // because a pending monitor that succeeds does not count as a recovery.
+    const open = await Incident.findOne({ monitor: monitor._id, endedAt: null });
+    if (open) {
+      open.endedAt = new Date();
+      open.durationMs = open.endedAt - open.startedAt;
+      await open.save();
+    }
   }
   if (urlChanged || resumed) monitor.nextCheckAt = new Date();
 
