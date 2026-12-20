@@ -4,6 +4,8 @@ PingWatch watches your websites and APIs. Add a URL and it checks it on a schedu
 
 Built with the MERN stack (MongoDB, Express, React, Node.js) for the Frigga Cloud Labs Software Developer Intern assignment.
 
+**Demo video:** [Watch the walkthrough on Loom](https://www.loom.com/share/54b3a87254794369890b9bf0d7a0e25a)
+
 ## The problem
 
 Small teams and solo developers often find out their site is down from a user complaint. Paid monitoring tools exist, but the core job is simple: ping each URL on a schedule, decide reliably when it is really down (not just one network blip), and tell someone. PingWatch does that job end to end.
@@ -181,7 +183,7 @@ GitHub Actions runs the server tests and the client lint and build on every push
 
 ![Monitor detail](docs/screenshots/detail.png)
 
-Demo video: _link coming soon_
+**Demo video:** [Watch the walkthrough on Loom](https://www.loom.com/share/54b3a87254794369890b9bf0d7a0e25a)
 
 ## AI development experience with Code0
 
