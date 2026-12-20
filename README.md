@@ -156,7 +156,7 @@ The tests use a real in-memory MongoDB and a fake local website whose status cod
 | `statusMachine.test.js` | Threshold logic: no DOWN before 3 failures, DOWN exactly once, reset on success, recovery event |
 | `pinger.test.js` | Success, wrong status code, timeout, refused connection |
 | `statsService.test.js` | Uptime and average latency maths, 0% and 100% uptime, rounding, only counting checks inside the time window |
-| `api.test.js` | Auth (register, duplicate email, login, wrong password, token checks), validation errors with field details, monitor CRUD, **ownership isolation** (user B cannot read, edit or delete user A's monitor), malformed ids return 404, full worker flow (3 failures open an incident, recovery closes it, uptime % is correct), delete cascades |
+| `api.test.js` | Auth (register, duplicate email, login, wrong password, token checks), validation errors with field details, monitor CRUD, **ownership isolation** (user B cannot read, edit or delete user A's monitor), malformed ids return 404, full worker flow (3 failures open an incident, recovery closes it, uptime % is correct), incidents start at the first failed check, changing a DOWN monitor's URL closes its incident, delete cascades |
 
 GitHub Actions runs the server tests and the client lint and build on every push.
 
@@ -205,31 +205,24 @@ I used the Code0 VS Code extension to understand, review, test and debug the cod
   - Its test for the time window failed, and it blamed "timing edge cases" and deleted the test. The real causes were the 41-day window above (a check moved 2 hours into the past was still inside it) and a wrong expectation (`summarize` returns no entry for a monitor with no checks, not a zero-filled object). Its final summary still listed window filtering as covered.
   - Along the way it changed the rounding in `statsService.js` to make a wrong expectation pass, then reverted it. I confirmed with `git diff` that the service code ended up unchanged.
   - Its summary said it added 21 tests. It added 7; the other 14 already existed.
-- **Outcome:** I kept its test cases, fixed the window, and rewrote the time-window test so it actually checks the 24 h and 7 d boundary. The suite now has 22 passing tests.
+- **Outcome:** I kept its test cases, fixed the window, and rewrote the time-window test so it checks that a check 2 hours old is left out of a 1-hour window and counted in a 3-hour one. The suite now has 22 passing tests.
 
 ### 3. Finding bugs in the checker worker
 - **Asked:** "Find bugs in `server/src/worker/checker.js`. Is the incident start time accurate?"
-- **How it helped:** _To be filled after running this task._
-- **What I verified:**
-- **Outcome:**
-
-### 4. Security review of auth and ownership checks
-- **Asked:** "Do a security review of the auth middleware and the ownership checks in `monitorController.js`."
-- **How it helped:** _To be filled after running this task._
-- **What I verified:**
-- **Outcome:**
-
-### 5. Diagnosing the client build failure
-- **Asked:** "Why does `npm run build` in `client/` fail with 'Cannot find native binding' on Node 20.17?"
-- **How it helped:** _To be filled after running this task._
-- **What I verified:**
-- **Outcome:**
+- **How it helped:** It confirmed the start-time problem and explained it clearly: `startedAt` is `new Date()` at the 3rd failure. It also pointed me at a second area I had not looked at: what happens to an open incident when a monitor is edited mid-outage.
+- **What I verified:** I wrote a failing test for each issue before changing any code, then checked every other claim against the code:
+  - **Start time (real bug, but its fix advice was wrong).** It said finding the first failure would need "a larger refactor". It does not: every check is already saved in `checks`, so the oldest of the last `consecutiveFailures` checks *is* the first failure. That is a 5-line change.
+  - **Edit mid-outage (real bug, but it described the wrong effect).** It said the incident would later close with an inflated duration, and that `getOne` closes it. Neither is true: the worker closes incidents, not `getOne`. And a URL change resets the monitor to `pending`, and a pending monitor that succeeds is not treated as a recovery. So the old incident was never closed and stayed "Ongoing" forever.
+  - **Its 3 "minor issues" were not bugs.** The `running` flag being reset in `finally` is what *lets* the next tick run, not what skips it. `latencyMs: undefined` is simply not stored by Mongoose, and the pinger sets it to the timeout on a timeout anyway. And `CHECK_TICK_MS` (how often the worker wakes) has nothing to do with `intervalSec` (how often a monitor is checked).
+- **Outcome:** Fixed both real bugs and added a test for each (24 tests pass). I verified the start-time bug on the live app first: a monitor's first failed check was at 12:18:12, but its incident said 12:19:25.
 
 ## Bugs found and fixed
 
 | Bug | How I found it | Fix |
 | --- | --- | --- |
 | `npm run build` in `client/` crashed on Windows with "Cannot find native binding" | Fresh clone on a machine with Node 20.17. CI passed because it uses Node 22. The lockfile lists `@rolldown/binding-win32-x64-msvc`, but npm silently skips optional dependencies whose `engines` field (`^20.19.0 \|\| >=22.12.0`) does not match | Added the same `engines` range to `client/package.json` so npm warns clearly, added `.nvmrc`, and corrected the Node requirement in this README |
+| Incident start times were about 2 check intervals late, so outages looked shorter than they were | Testing on the live app: the first failed check was at 12:18:12 but the incident said 12:19:25. Confirmed with Code0 (task 3) | When a monitor goes DOWN, the incident's `startedAt` is now the time of the first failed check in the run, read from the saved checks |
+| Changing the URL of a DOWN monitor left its incident "Ongoing" forever | Code0 (task 3) flagged the edit flow; I traced it and found the real effect: the reset to `pending` means the next success is not seen as a recovery | `PATCH /api/monitors/:id` now closes the open incident when the URL changes |
 | The production bundle was one 698 kB JavaScript file, and Vite warned about chunk size | Vite build output | The monitor detail page (and Recharts with it) is now lazy-loaded with `React.lazy`, so the login and dashboard load without the chart library |
 
 ## Known limitations
