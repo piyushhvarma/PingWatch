@@ -5,6 +5,7 @@ const AppError = require('../utils/AppError');
 const { summarize, EMPTY, HOUR } = require('../services/statsService');
 
 const RECENT_CHECKS_LIMIT = 500;
+const DASHBOARD_CHECKS = 30; // how many results the dashboard shows as small bars per monitor
 
 // Every query is scoped to the logged in user, so one user can never read or change another user's monitor.
 async function findOwned(id, userId) {
@@ -16,7 +17,19 @@ async function findOwned(id, userId) {
 const list = async (req, res) => {
   const monitors = await Monitor.find({ user: req.userId }).sort({ createdAt: -1 }).lean();
   const stats = await summarize(monitors.map((m) => m._id), 24 * HOUR);
-  const data = monitors.map((m) => ({ ...m, stats24h: stats[String(m._id)] || EMPTY }));
+
+  // Last few results per monitor, oldest first, for the dashboard bars. One small query per monitor keeps it simple.
+  const recent = await Promise.all(
+    monitors.map((m) =>
+      Check.find({ monitor: m._id }).sort({ createdAt: -1 }).limit(DASHBOARD_CHECKS).select('ok createdAt').lean()
+    )
+  );
+
+  const data = monitors.map((m, i) => ({
+    ...m,
+    stats24h: stats[String(m._id)] || EMPTY,
+    recentChecks: recent[i].reverse(),
+  }));
   res.json({ success: true, data });
 };
 
