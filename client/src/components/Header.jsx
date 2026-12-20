@@ -6,7 +6,7 @@ export default function Header() {
   return (
     <header className="header">
       <Link to="/" className="brand">
-        <span className="pulse" aria-hidden="true" /> PingWatch
+        PingWatch
       </Link>
       {user && (
         <div className="row">

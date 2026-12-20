@@ -31,9 +31,10 @@ export default function Login() {
 
   return (
     <div className="auth-wrap">
-      <form className="card form auth" onSubmit={submit} noValidate>
-        <h1>{isRegister ? 'Create your account' : 'Welcome back'}</h1>
-        <p className="muted">Know when your sites go down, before your users do.</p>
+      <form className="panel form auth" onSubmit={submit} noValidate>
+        <p className="wordmark">PingWatch</p>
+        <h1>{isRegister ? 'Create an account' : 'Log in'}</h1>
+        <p className="muted">Uptime checks and outage alerts for your sites and APIs.</p>
         {formError && <p className="alert">{formError}</p>}
 
         {isRegister && (

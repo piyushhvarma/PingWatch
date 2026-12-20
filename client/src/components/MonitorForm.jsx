@@ -40,7 +40,7 @@ export default function MonitorForm({ monitor, onSaved, onCancel }) {
   }
 
   return (
-    <form className="card form" onSubmit={submit} noValidate>
+    <form className="panel form section" onSubmit={submit} noValidate>
       <h2>{monitor ? 'Edit monitor' : 'Add a monitor'}</h2>
       {formError && <p className="alert">{formError}</p>}
 

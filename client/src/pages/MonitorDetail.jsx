@@ -58,7 +58,7 @@ export default function MonitorDetail() {
       <div className="row between wrap">
         <div>
           <h1 className="row">{monitor.name} <StatusBadge monitor={monitor} /></h1>
-          <a href={monitor.url} target="_blank" rel="noreferrer" className="muted">{monitor.url}</a>
+          <a href={monitor.url} target="_blank" rel="noreferrer" className="url">{monitor.url}</a>
           <p className="muted small">{intervalLabel} · expects HTTP {monitor.expectedStatus} · timeout {monitor.timeoutMs} ms</p>
         </div>
         <div className="row">
@@ -71,23 +71,23 @@ export default function MonitorDetail() {
       {actionError && <p className="alert">{actionError}</p>}
       {editing && <MonitorForm monitor={monitor} onSaved={() => { setEditing(false); reload() }} onCancel={() => setEditing(false)} />}
 
-      <div className="stats">
-        <Stat label="Uptime (24h)" value={pct(stats24h.uptime)} hint={`${stats24h.up}/${stats24h.total} checks`} />
-        <Stat label="Uptime (7d)" value={pct(stats7d.uptime)} hint={`${stats7d.up}/${stats7d.total} checks`} />
-        <Stat label="Avg latency (24h)" value={ms(stats24h.avgLatencyMs)} />
-        <Stat label="Last check" value={timeAgo(monitor.lastCheckedAt)} hint={monitor.consecutiveFailures ? `${monitor.consecutiveFailures} failure(s) in a row` : undefined} />
+      <div className="panel stats">
+        <Stat label="Uptime 24h" value={pct(stats24h.uptime)} hint={`${stats24h.up} of ${stats24h.total} checks`} />
+        <Stat label="Uptime 7d" value={pct(stats7d.uptime)} hint={`${stats7d.up} of ${stats7d.total} checks`} />
+        <Stat label="Avg latency 24h" value={ms(stats24h.avgLatencyMs)} />
+        <Stat label="Last check" value={timeAgo(monitor.lastCheckedAt)} hint={monitor.consecutiveFailures ? `${monitor.consecutiveFailures} failed in a row` : undefined} />
       </div>
 
-      <section className="card">
+      <section className="panel section">
         <h2>Response time</h2>
         <p className="muted small">Last {recentChecks.length} checks. Red dots are failed checks.</p>
         <LatencyChart checks={recentChecks} />
       </section>
 
-      <section className="card">
+      <section className="panel section">
         <h2>Incidents</h2>
         {incidents.length === 0 ? (
-          <p className="muted">No downtime recorded. 🎉</p>
+          <p className="muted">No downtime recorded.</p>
         ) : (
           <table>
             <thead>
@@ -111,9 +111,9 @@ export default function MonitorDetail() {
 
 function Stat({ label, value, hint }) {
   return (
-    <div className="card stat">
+    <div className="stat">
       <span className="muted small">{label}</span>
-      <b>{value}</b>
+      <b className="num">{value}</b>
       {hint && <span className="muted small">{hint}</span>}
     </div>
   )
