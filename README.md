@@ -121,7 +121,7 @@ Open http://localhost:8080. This starts MongoDB, the API with the worker, and th
 
 ### Option 2: Local development
 
-Requirements: Node.js 20+ and MongoDB running locally (or a MongoDB Atlas connection string).
+Requirements: Node.js 22 (or 20.19+; Vite 8 does not run on older versions) and MongoDB running locally (or a MongoDB Atlas connection string). The repo includes an `.nvmrc`, so `nvm use` picks the right version.
 
 ```bash
 # 1. API
@@ -181,11 +181,6 @@ Demo video: <!-- TODO: Loom or YouTube link -->
 
 ## AI development experience with Code0
 
-<!--
-TODO (Piyush): fill this in from your real Code0 sessions. Keep the prompts, take screenshots,
-and be honest about what you accepted, changed or rejected. This section is 15% of the grade.
--->
-
 I used the Code0 VS Code extension throughout development. For each task below: what I asked, how it helped, what I verified myself, and the outcome.
 
 ### 1. Planning the build (Planned mode)
@@ -220,7 +215,10 @@ I used the Code0 VS Code extension throughout development. For each task below: 
 
 ## Bugs found and fixed
 
-<!-- TODO: list real bugs you hit while testing, how you found them, and the fix. -->
+| Bug | How I found it | Fix |
+| --- | --- | --- |
+| `npm run build` in `client/` crashed on Windows with "Cannot find native binding" | Fresh clone on a machine with Node 20.17. CI passed because it uses Node 22. The lockfile lists `@rolldown/binding-win32-x64-msvc`, but npm silently skips optional dependencies whose `engines` field (`^20.19.0 \|\| >=22.12.0`) does not match | Added the same `engines` range to `client/package.json` so npm warns clearly, added `.nvmrc`, and corrected the Node requirement in this README |
+| The production bundle was one 698 kB JavaScript file, and Vite warned about chunk size | Vite build output | The monitor detail page (and Recharts with it) is now lazy-loaded with `React.lazy`, so the login and dashboard load without the chart library |
 
 ## Known limitations
 
